@@ -191,16 +191,22 @@ jobs:
         run: |
           set -euo pipefail
           APP="build/PulpEmbedJucePlugin_artefacts/Release/Standalone/PulpEmbedJuce.app/Contents/MacOS/PulpEmbedJuce"
-          if [ -x "$APP" ]; then
-            # The self-check degrades to a deterministic Skia render when no GPU
-            # is present (hosted runner). It is a soft signal here; the real GPU
-            # capture runs in the Tart lane.
-            PULP_EMBED_SELFCHECK=1 \
-            PULP_EMBED_DEMO_IR_PATH="${RUNNER_TEMP}/imported-design.ir.json" \
-              "$APP" || echo "::warning::Standalone self-check returned non-zero (expected on a GPU-less hosted runner)"
-          else
-            echo "::warning::Standalone app not found at $APP — skipping self-check"
-          fi
+          [ -x "$APP" ] || { echo "::error::Standalone app not found at $APP"; exit 1; }
+          IR="${RUNNER_TEMP}/imported-design.ir.json"
+          [ -s "$IR" ] || { echo "::error::imported DesignIR missing at $IR"; exit 1; }
+          # The editor loads the DesignIR that `vellum import` wrote and exits
+          # non-zero unless it opened and rendered it. Without a GPU the check
+          # uses the deterministic Skia render instead of the live capture.
+          status=0
+          PULP_EMBED_SELFCHECK=1 PULP_EMBED_OUT="${RUNNER_TEMP}" \
+          PULP_EMBED_DEMO_IR_PATH="$IR" \
+            "$APP" > "${RUNNER_TEMP}/selfcheck.log" 2>&1 || status=$?
+          cat "${RUNNER_TEMP}/selfcheck.log"
+          [ "$status" -eq 0 ] || { echo "::error::Standalone self-check exited $status"; exit 1; }
+          grep -F "SELFCHECK source=$IR " "${RUNNER_TEMP}/selfcheck.log" | grep -q "result=PASS" \
+            || { echo "::error::self-check did not report PASS for $IR"; exit 1; }
+          [ -s "${RUNNER_TEMP}/juce-plugin-render.png" ] \
+            || { echo "::error::no render written"; exit 1; }
 
       - name: Upload artifacts
         if: always()
@@ -208,7 +214,7 @@ jobs:
         with:
           name: juce-embed-macos
           path: |
-            /tmp/juce-plugin-*.png
+            ${{ runner.temp }}/juce-plugin-*.png
           if-no-files-found: ignore
 
   windows:

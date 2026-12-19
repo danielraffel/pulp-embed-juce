@@ -2,6 +2,8 @@
 
 Your plugin stays a `juce::AudioProcessor`. Only `createEditor()` changes, and your JUCE license terms are unchanged. `examples/synthetic-rack/` is a buildable reference for everything below.
 
+The Vellum 0.2.6 SDK has no `vellum` binary yet. Until the launcher ships, run `python3 -s -E <vellum-sdk>/vellum_cli.py <command>` wherever this file says `vellum <command>`. python3 is required. The Figma importer drops audio widget bindings, so knobs are imported as plain shapes. Bind them by hand in code, as pulp-embed-juce-template does.
+
 ## Choosing a path
 
 - Imported design: run `vellum import` on a design from Figma or a similar tool and mount the DesignIR JSON it writes with `PulpEmbedComponent(juce::File source, w, h, processor)`. Give each interactive node an id equal to your JUCE parameter ID. Re-import to restyle, with no C++ edits.

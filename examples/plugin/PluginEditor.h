@@ -14,7 +14,8 @@
 // plugin), once the embed has attached and drawn a few live frames the editor
 // writes the LIVE GPU back buffer + the deterministic Skia raster to
 // $PULP_EMBED_OUT (default /tmp) and quits — proving the embed renders inside
-// the real plugin editor, headlessly.
+// the real plugin editor, headlessly. PULP_EMBED_DEMO_IR_PATH selects the
+// DesignIR file to load. The process exits non-zero when the check fails.
 class PulpEmbedJuceEditor final : public juce::AudioProcessorEditor,
                                   private juce::Timer {
 public:
@@ -30,6 +31,7 @@ private:
 
     std::unique_ptr<pulp_juce::PulpEmbedComponent> embed_;
     bool selfCheck_ = false;
+    juce::String sourcePath_;
     int waits_ = 0, frames_ = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PulpEmbedJuceEditor)
 };

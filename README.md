@@ -24,7 +24,7 @@ AU is macOS only. Tests that create a window carry the `gui` label and run in Gi
 
 ## Quickstart
 
-Import a design with the `vellum` command from the Vellum SDK, then build. [tools/import-design.sh](tools/import-design.sh) shows the same import without a `vellum` on your PATH, as CI runs it. Vellum's Figma route rejects `audio_widget` data, so that script sets each one to `none` before importing.
+Import a design with the Vellum SDK, then build. The Vellum 0.2.6 SDK has no `vellum` binary yet. Until the launcher ships, run `python3 -s -E <vellum-sdk>/vellum_cli.py <command>` wherever this file says `vellum <command>`. python3 is required. [tools/import-design.sh](tools/import-design.sh) runs the same import the way CI does. The Figma importer drops audio widget bindings, so knobs are imported as plain shapes. Bind them by hand in code, as pulp-embed-juce-template does. The script also sets each `audio_widget` to `none` before importing, because the Figma route rejects them.
 
 ```bash
 vellum create ui-project --directory ui-project --no-verify

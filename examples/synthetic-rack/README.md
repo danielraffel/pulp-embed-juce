@@ -1,7 +1,7 @@
-# synthetic-rack — the canonical end-to-end example
+# synthetic-rack: the canonical end-to-end example
 
-A small JUCE plugin whose editor IS a hand-built native Pulp view, wired to show —
-in one place — every runtime surface the JUCE→Pulp UI port needs:
+A small JUCE plugin whose editor IS a hand-built native Pulp view, wired to show,
+in one place, every runtime surface the JUCE→Pulp UI port needs:
 
 | Surface | Where |
 |---|---|
@@ -13,17 +13,17 @@ in one place — every runtime surface the JUCE→Pulp UI port needs:
 
 ## Files
 
-- `SyntheticRackView.h` — the hand-built `vellum::view::DesignFrameView` subclass:
+- `SyntheticRackView.h`: the hand-built `vellum::view::DesignFrameView` subclass:
   two static knobs, a paged effect rack (two knobs re-keyed per slot), a slot
   value-label, paging chevrons, and a `load_preset` action button. All from an
-  inline SVG — no external assets.
-- `SyntheticRackProcessor.h` — a real `juce::AudioProcessor` whose APVTS carries
+  inline SVG, no external assets.
+- `SyntheticRackProcessor.h`: a real `juce::AudioProcessor` whose APVTS carries
   the two static params **plus** `kSlotCount` × `{gain, cutoff}` real parameters
   keyed `slot<N>.<id>` (the EffectHost shape). DSP is silent passthrough.
-- `PluginMain.cpp` — the editor (mounts the view via the `NativeViewFactory`
+- `PluginMain.cpp`: the editor (mounts the view via the `NativeViewFactory`
   ctor, wires `onHostAction`, calls `configureResizableEditor`, runs the
   headless self-check) + `createPluginFilter`.
-- `headless_selfcheck.cpp` — the CI-runnable console self-check (`ctest -R
+- `headless_selfcheck.cpp`: the CI-runnable console self-check (`ctest -R
   synthetic-rack-test`).
 
 ## Build & run
@@ -38,7 +38,7 @@ cmake --build build --target SyntheticRackPlugin_All -j
 ```
 
 Headless self-check (proves the editor binds the static + paged controls, routes
-the host action, renders, and reports idle CPU — exits non-zero on any failure):
+the host action, renders, and reports idle CPU, exits non-zero on any failure):
 
 ```bash
 PULP_EMBED_SELFCHECK=1 \
@@ -47,7 +47,7 @@ PULP_EMBED_SELFCHECK=1 \
 ```
 
 CI-runnable adapter-level self-check (no window, no GPU display needed to build
-the assertions — same idiom as the other console tests):
+the assertions, same idiom as the other console tests):
 
 ```bash
 ctest --test-dir build -R synthetic-rack-test --output-on-failure
@@ -59,12 +59,12 @@ Release; the `idleCpu` number in the self-check is only meaningful in Release.
 ## The tri-host ratchet
 
 This example is the JUCE corner of the central claim: a view written
-against the runtime host-param surface runs **unchanged** in three hosts —
+against the runtime host-param surface runs **unchanged** in three hosts,
 embedded in JUCE (APVTS via the ABI), embedded in iPlug2 (IParams), and native
 Pulp (`StateStore`). The SDK-side test **`pulp-test-host-param-surface`** proves a
 `DesignFrameView` binds identically against a fake JUCE/iPlug surface and the
 native `StateStore` surface; this example is the JUCE-embed end of that ratchet
-run as a real plugin. (Verify the SDK test is present on your Pulp checkout —
+run as a real plugin. (Verify the SDK test is present on your Pulp checkout,
 it lands with the SDK host-param surface work.)
 
 ## Dependencies (read before you `cmake`)
@@ -72,12 +72,12 @@ it lands with the SDK host-param surface work.)
 A full build needs JUCE + a GPU Pulp SDK + Skia, plus these surfaces across the
 three repos:
 
-1. **This repo** — the adapter surfaces (`hostHasParam`,
+1. **This repo**: the adapter surfaces (`hostHasParam`,
    `hostParamDisplayText`, `onHostAction` / `dispatchHostAction`,
    `configureResizableEditor`).
-2. **`pulp-view-embed`** — ABI **v8** (`has_param` / `param_display_text` /
+2. **`pulp-view-embed`**: ABI **v8** (`has_param` / `param_display_text` /
    `host_action` tail-append callbacks).
-3. **Pulp SDK** — `DesignFrameView::set_element_param_key(i, key)`, the
+3. **Pulp SDK**: `DesignFrameView::set_element_param_key(i, key)`, the
    `HostParamSurface` / `View::host_params()` seam, and the
    `HostActionSurface` / `View::host_actions()` seam.
 

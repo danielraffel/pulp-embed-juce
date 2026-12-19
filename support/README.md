@@ -1,4 +1,4 @@
-# support/ — optional consumer support files
+# support/: optional consumer support files
 
 These are **reference/support files, not built by default**. Copy the ones you
 need into your own JUCE project. They codify patterns a shipping Pulp-embed
@@ -7,7 +7,7 @@ consumer converged on but that don't belong in the adapter's static library.
 ## `PulpStandaloneApp.cpp` + `ScalableEditorHost.h`
 
 A custom JUCE standalone that presents your plugin's `AudioProcessorEditor`
-**chrome-free** — native title bar (so native full-screen and the traffic-light
+**chrome-free**: native title bar (so native full-screen and the traffic-light
 buttons work), no JUCE tool-bar / options-button strip around the editor. Stock
 `juce::StandaloneFilterWindow` forces that chrome strip and blocks native
 full-screen, which is wrong for a design-first Pulp GPU editor.
@@ -36,7 +36,7 @@ heavyweight `NSViewComponent` has no effect on AppKit's drawing. Use
 resize instead. The uniform-scale seam is there for a lightweight (non-embed)
 editor.
 
-## Known issue to file upstream — `nextDrawable` standalone crash
+## Known issue to file upstream: `nextDrawable` standalone crash
 
 A consumer hit a `nextDrawable` (Metal drawable acquisition) crash in the
 **standalone** app specifically when the settings/options tab was combined with
