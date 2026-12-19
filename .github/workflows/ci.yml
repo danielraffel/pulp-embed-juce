@@ -2,7 +2,9 @@ name: CI
 
 # Builds the JUCE adapter (pulp_embed_juce) + the VST3/AU/Standalone plugin
 # example against an installed Pulp SDK and the pulp-view-embed checkout, on a
-# macOS runner.
+# macOS runner. Windows and Linux jobs fail explicitly until Vellum publishes
+# SDK assets for those platforms. They are non-required so the missing asset is
+# visible without blocking the macOS lane.
 #
 # This repo needs THREE inputs:
 #   1. An installed Pulp SDK (find_package(Pulp) transitively, via pulp-view-embed)
@@ -90,6 +92,18 @@ jobs:
           git clone --depth 1 --branch "${PULP_VIEW_EMBED_REF}" \
             "${PULP_VIEW_EMBED_REPO}" "${{ steps.paths.outputs.embed }}"
 
+      - name: Import sample design through Pulp and Vellum
+        run: |
+          set -euo pipefail
+          PREFIX="${{ steps.paths.outputs.prefix }}"
+          IMPORTER="$(find "${PREFIX}/bin" -type f -name 'pulp-import-design' -print -quit)"
+          test -x "$IMPORTER" \
+            || { echo "::error::Pulp SDK has no pulp-import-design importer"; exit 1; }
+          "$IMPORTER" --from figma \
+            --file "${{ steps.paths.outputs.embed }}/fixtures/figma-vst-style/design.ir.json" \
+            --emit ir-json --output "${RUNNER_TEMP}/imported-design.ir.json"
+          test -s "${RUNNER_TEMP}/imported-design.ir.json"
+
       - name: Cache FetchContent (JUCE)
         uses: actions/cache@v4
         with:
@@ -103,20 +117,11 @@ jobs:
             -DPULP_VIEW_EMBED_DIR="${{ steps.paths.outputs.embed }}" \
             -DPULP_EMBED_JUCE_BUILD_EXAMPLE=ON
 
-      - name: Build adapter + plugin (VST3/Standalone) + ABI test
-        # AU is deliberately excluded here: JUCE's audio-plugin-client vendors
-        # its OWN AudioUnitSDK, but the installed Pulp SDK exports its vendored
-        # external/AudioUnitSDK/include as a public interface include, so JUCE's
-        # AUBase.cpp resolves the newer capitalized API (Add/Remove) from Pulp's
-        # copy and fails to compile (no member 'add'/'remove'/'foreach'). That
-        # is an upstream Pulp-SDK packaging collision (the SDK should not export
-        # third-party AudioUnitSDK headers publicly) — orthogonal to this
-        # adapter. VST3 + Standalone exercise the SAME editor that hosts
-        # PulpEmbedComponent, and the console ABI test validates the adapter's
-        # string round-trip directly. Track the AU fix in the Pulp SDK repo.
+      - name: Build adapter + plugin (VST3/AU/Standalone) + ABI test
         run: |
           cmake --build build \
             --target PulpEmbedJucePlugin_VST3 \
+                     PulpEmbedJucePlugin_AU \
                      PulpEmbedJucePlugin_Standalone \
                      pulp-embed-juce-string-test \
                      pulp-embed-juce-qa-compare-test \
@@ -153,7 +158,9 @@ jobs:
             # The self-check degrades to a deterministic Skia render when no GPU
             # is present (hosted runner). It is a soft signal here; the real GPU
             # capture runs in the Tart lane.
-            PULP_EMBED_SELFCHECK=1 "$APP" || echo "::warning::Standalone self-check returned non-zero (expected on a GPU-less hosted runner)"
+            PULP_EMBED_SELFCHECK=1 \
+            PULP_EMBED_DEMO_IR_PATH="${RUNNER_TEMP}/imported-design.ir.json" \
+              "$APP" || echo "::warning::Standalone self-check returned non-zero (expected on a GPU-less hosted runner)"
           else
             echo "::warning::Standalone app not found at $APP — skipping self-check"
           fi
@@ -166,6 +173,29 @@ jobs:
           path: |
             /tmp/juce-plugin-*.png
           if-no-files-found: ignore
+
+  windows:
+    name: Windows (Vellum SDK pending)
+    runs-on: windows-2025
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report missing Vellum SDK
+        shell: bash
+        run: |
+          echo "::error::Vellum SDK for Windows not published yet"
+          exit 1
+
+  linux:
+    name: Linux (Vellum SDK pending)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report missing Vellum SDK
+        run: |
+          echo "::error::Vellum SDK for Linux not published yet"
+          exit 1
 
 # ── Running the full GPU lane in a Tart VM ───────────────────────────────────
 # Hosted runners prove the build + dependency recipe. To exercise the real GPU

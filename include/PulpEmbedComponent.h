@@ -1,14 +1,13 @@
 // PulpEmbedComponent — a juce::Component that embeds a Pulp-imported design
 // (DesignIR JSON) rendered through the pulp_view_embed C ABI.
 //
-// Host-parents mode: Pulp hands us its child native view; JUCE's NSViewComponent
-// parents/retains/resizes it, and we call pulp_embed_notify_attached() once it
-// is in a live window so Pulp fires its view-opened lifecycle. No Pulp C++ type
-// appears here — only the flat C ABI header.
+// Host-parents mode: Pulp hands us its child native view; JUCE's platform
+// embedding component parents, retains, and resizes it. The C ABI stays the
+// same for NSView*, HWND, and X11 Window handles.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include <juce_gui_extra/juce_gui_extra.h>  // juce::NSViewComponent (macOS)
+#include <juce_gui_extra/juce_gui_extra.h>
 #include <pulp_view_embed.h>
 #include <pulp_view_embed_native.hpp>  // pulp::embed::NativeViewFactory + create_from_view
 
@@ -168,7 +167,7 @@ public:
     // (compute_design_viewport_transform), so this does NOT re-derive any
     // transform — it only constrains the host window.
     //
-    // NOTE: the heavyweight embed NSView covers JUCE's lightweight corner grip,
+    // NOTE: the heavyweight embedded native child covers JUCE's lightweight corner grip,
     // so the grip can't drive resize — resizing is host-window-driven (drag the
     // window edge / the host's plugin-window chrome). Call once after the embed
     // is added to the editor. No-op when the design is non-resizable or hints
@@ -328,7 +327,7 @@ public:
     // `mouseMove` to a Component whenever the cursor is over it (no button
     // required, no opt-in) — this drives hover in the offscreen /
     // host-composited path where THIS component receives the pointer. In the
-    // native-view path the child NSView receives platform mouse-moved events
+    // native-view path the child native view receives platform mouse-moved events
     // directly, so these forwards are simply dormant there.
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseEnter(const juce::MouseEvent& e) override;
@@ -371,9 +370,9 @@ private:
     struct HostBridge;  // defined in the .cpp; holds the juce::AudioProcessor map
     std::unique_ptr<HostBridge> bridge_;
 
-   #if JUCE_MAC
-    juce::NSViewComponent nsView_;
-   #endif
+    // The concrete JUCE wrapper is selected in the implementation for the
+    // current platform. A base pointer keeps the public header platform-neutral.
+    std::unique_ptr<juce::Component> nativeView_;
     PulpEmbedView* view_ = nullptr;
     bool opened_ = false;
 

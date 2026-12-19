@@ -76,7 +76,7 @@ target_include_directories(pulp_embed_juce
 target_link_libraries(pulp_embed_juce
     PUBLIC pulp_view_embed
            juce::juce_gui_basics
-           juce::juce_gui_extra        # juce::NSViewComponent
+           juce::juce_gui_extra        # platform native-child wrappers
            juce::juce_audio_processors # juce::AudioProcessor (the param-bridge ctor)
     PRIVATE juce::juce_recommended_config_flags)
 target_compile_definitions(pulp_embed_juce PUBLIC
@@ -116,13 +116,6 @@ if(PULP_EMBED_JUCE_BUILD_PLUGIN)
         # Standalone is the plugin wrapped as an app: it builds the SAME
         # AudioProcessorEditor the VST3/AU host opens, so a headless self-check
         # of the Standalone proves the embed renders in the real plugin editor.
-        # AU builds locally against a source Pulp checkout, but fails against
-        # an INSTALLED Pulp SDK: the SDK exports its vendored
-        # external/AudioUnitSDK/include publicly, and JUCE's audio-plugin-client
-        # (which vendors its own AudioUnitSDK) then resolves the wrong,
-        # differently-versioned headers (Add/Remove vs add/remove). The fix
-        # belongs in the Pulp SDK packaging (don't export third-party SDK
-        # headers). CI builds VST3 + Standalone until that lands; see ci.yml.
         FORMATS VST3 AU Standalone
         VST3_CATEGORIES Fx
         AU_MAIN_TYPE kAudioUnitType_Effect
@@ -153,9 +146,7 @@ if(PULP_EMBED_JUCE_BUILD_PLUGIN)
 endif()
 
 # ── canonical end-to-end example: the synthetic effect rack (P4.1) ─────────
-# A real JUCE plugin (VST3 + Standalone; AU deliberately OFF here — the console
-# tests already cover the adapter halves and AU adds the installed-SDK header
-# clash documented on PulpEmbedJucePlugin above) whose editor IS a hand-built
+# A real JUCE plugin (VST3 + Standalone) whose editor IS a hand-built
 # native Pulp view (SyntheticRackView) demonstrating, together: static param_key
 # binding, a runtime-accessor-bound paged rack, one host action, and
 # configureResizableEditor. Built by default so `cmake --build build` produces it.
