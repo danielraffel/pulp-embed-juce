@@ -116,8 +116,12 @@ jobs:
 
       - name: Checkout pulp-view-embed
         run: |
-          git clone --depth 1 --branch "${PULP_VIEW_EMBED_REF}" \
-            "${PULP_VIEW_EMBED_REPO}" "${{ steps.paths.outputs.embed }}"
+          # PULP_VIEW_EMBED_REF may be a commit sha, which `git clone --branch`
+          # does not accept, so fetch the ref into an empty repository.
+          dest="${{ steps.paths.outputs.embed }}"
+          git init -q "$dest"
+          git -C "$dest" fetch -q --depth 1 "${PULP_VIEW_EMBED_REPO}" "${PULP_VIEW_EMBED_REF}"
+          git -C "$dest" checkout -q --detach FETCH_HEAD
 
       - name: Import sample design through Pulp and Vellum
         run: |
