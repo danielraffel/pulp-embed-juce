@@ -43,6 +43,28 @@ fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/vellum-import.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
+# Vellum's Figma route rejects audio widgets. Import a copy with each
+# audio_widget set to the neutral "none"; controls bind by param_key instead.
+src_dir="$work/source"
+cp -R "$(dirname "$source_file")" "$src_dir"
+source_file="$src_dir/$(basename "$source_file")"
+python3 -I - "$source_file" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+def neutralize(node):
+    if isinstance(node, dict):
+        if "audio_widget" in node:
+            node["audio_widget"] = "none"
+        for value in node.values():
+            neutralize(value)
+    elif isinstance(node, list):
+        for value in node:
+            neutralize(value)
+data = json.loads(path.read_text())
+neutralize(data)
+path.write_text(json.dumps(data))
+PY
+
 vellum() { python3 "$root/vellum_cli.py" --json "$@"; }
 
 vellum doctor || true

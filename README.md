@@ -24,7 +24,7 @@ AU is macOS only. Tests that create a window carry the `gui` label and run in Gi
 
 ## Quickstart
 
-Import a design with the `vellum` command from the Vellum SDK, then build. [tools/import-design.sh](tools/import-design.sh) shows the same import without a `vellum` on your PATH, as CI runs it.
+Import a design with the `vellum` command from the Vellum SDK, then build. [tools/import-design.sh](tools/import-design.sh) shows the same import without a `vellum` on your PATH, as CI runs it. Vellum's Figma route rejects `audio_widget` data, so that script sets each one to `none` before importing.
 
 ```bash
 vellum create ui-project --directory ui-project --no-verify
