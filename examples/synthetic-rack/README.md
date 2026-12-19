@@ -13,7 +13,7 @@ in one place — every runtime surface the JUCE→Pulp UI port needs:
 
 ## Files
 
-- `SyntheticRackView.h` — the hand-built `pulp::view::DesignFrameView` subclass:
+- `SyntheticRackView.h` — the hand-built `vellum::view::DesignFrameView` subclass:
   two static knobs, a paged effect rack (two knobs re-keyed per slot), a slot
   value-label, paging chevrons, and a `load_preset` action button. All from an
   inline SVG — no external assets.

@@ -46,7 +46,7 @@ public:
                        int logicalWidth, int logicalHeight,
                        juce::AudioProcessor& processor);
 
-    // Mount a HAND-BUILT native Pulp view (a compiled pulp::view::View, typically
+    // Mount a HAND-BUILT native Pulp view (a compiled vellum::view::View, typically
     // a DesignFrameView subclass) instead of an importer-generated design. The
     // factory builds the root tree on the Pulp side. A DesignFrameView whose
     // elements carry a param_key binds to the host parameters exactly like the

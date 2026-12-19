@@ -104,9 +104,10 @@ jobs:
           }
           verify_asset "$VELLUM_SDK_TARBALL_URL" "$VELLUM_SDK_SHA256SUMS_URL" \
             vellum-sdk-0.2.6-darwin-arm64.tar.gz "$VELLUM_SDK_TARBALL_SHA256" "${RUNNER_TEMP}/vellum-sdk.tar.gz"
-          tar xzf "${RUNNER_TEMP}/vellum-sdk.tar.gz" -C "${RUNNER_TEMP}"
-          test -d "${RUNNER_TEMP}/sdk" || { echo "::error::Vellum archive has no sdk directory"; exit 1; }
-          cp -a "${RUNNER_TEMP}/sdk/." "$PREFIX/"
+          mkdir -p "${RUNNER_TEMP}/vellum-root"
+          tar xzf "${RUNNER_TEMP}/vellum-sdk.tar.gz" -C "${RUNNER_TEMP}/vellum-root"
+          test -d "${RUNNER_TEMP}/vellum-root/sdk" || { echo "::error::Vellum archive has no sdk directory"; exit 1; }
+          cp -a "${RUNNER_TEMP}/vellum-root/sdk/." "$PREFIX/"
 
       - name: Verify SDK present
         run: |
@@ -123,17 +124,11 @@ jobs:
           git -C "$dest" fetch -q --depth 1 "${PULP_VIEW_EMBED_REPO}" "${PULP_VIEW_EMBED_REF}"
           git -C "$dest" checkout -q --detach FETCH_HEAD
 
-      - name: Import sample design through Pulp and Vellum
+      - name: Import sample design with the Vellum importer
         run: |
-          set -euo pipefail
-          PREFIX="${{ steps.paths.outputs.prefix }}"
-          IMPORTER="$(find "${PREFIX}/bin" -type f -name 'pulp-import-design' -print -quit)"
-          test -x "$IMPORTER" \
-            || { echo "::error::Pulp SDK has no pulp-import-design importer"; exit 1; }
-          "$IMPORTER" --from figma \
-            --file "${{ steps.paths.outputs.embed }}/fixtures/figma-vst-style/design.ir.json" \
-            --emit ir-json --output "${RUNNER_TEMP}/imported-design.ir.json"
-          test -s "${RUNNER_TEMP}/imported-design.ir.json"
+          tools/import-design.sh "${RUNNER_TEMP}/vellum-root" \
+            "${{ steps.paths.outputs.embed }}/fixtures/figma-vst-style/scene.pulp.json" \
+            "${RUNNER_TEMP}/imported-design.ir.json"
 
       - name: Cache FetchContent (JUCE)
         uses: actions/cache@v4

@@ -24,9 +24,11 @@ AU is macOS only. Tests that create a window carry the `gui` label and run in Gi
 
 ## Quickstart
 
+Import a design with the `vellum` command from the Vellum SDK, then build. [tools/import-design.sh](tools/import-design.sh) shows the same import without a `vellum` on your PATH, as CI runs it.
+
 ```bash
-pulp import-design --from figma-plugin --file scene.pulp.json --emit js \
-  --output build/imported-ui/ui.js
+vellum create ui-project --directory ui-project --no-verify
+vellum import --project ui-project --source-type figma-plugin scene.pulp.json --as main
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="/path/to/vellum-sdk;/path/to/pulp-sdk" \
   -DPULP_VIEW_EMBED_DIR=/path/to/pulp-view-embed
@@ -38,13 +40,13 @@ Then, in your editor:
 
 ```cpp
 auto embed = std::make_unique<pulp_juce::PulpEmbedComponent>(
-    juce::File("build/imported-ui"), 1000, 600, processor);
+    juce::File("ui-project/design/ir/sources/main.designir.json"), 1000, 600, processor);
 addAndMakeVisible(*embed);
 ```
 
 A control binds when its `param_key` equals a JUCE parameter ID. Controls with no match stay visual-only.
 
-To check a build without a DAW, run the standalone with `PULP_EMBED_SELFCHECK=1 PULP_EMBED_DEMO_IR_PATH=./build/imported-ui`. It waits for the editor, captures the live view, writes an offscreen PNG and reports the result.
+To check a build without a DAW, run the standalone with `PULP_EMBED_SELFCHECK=1 PULP_EMBED_DEMO_IR_PATH=./ui-project/design/ir/sources/main.designir.json`. It waits for the editor, captures the live view, writes an offscreen PNG and reports the result.
 
 ## How it works
 
@@ -58,4 +60,4 @@ To check a build without a DAW, run the standalone with `PULP_EMBED_SELFCHECK=1 
 
 ## Migrating from the Pulp UI adapter
 
-Replace the old component with `PulpEmbedComponent`, re-import the design with `pulp import-design`, and keep your parameter IDs. Remove the old Pulp UI headers and link targets, and add the Vellum and Pulp SDK prefixes to `CMAKE_PREFIX_PATH`.
+Replace the old component with `PulpEmbedComponent`, re-import the design with `vellum import`, and keep your parameter IDs. Remove the old Pulp UI headers and link targets, and add the Vellum and Pulp SDK prefixes to `CMAKE_PREFIX_PATH`.

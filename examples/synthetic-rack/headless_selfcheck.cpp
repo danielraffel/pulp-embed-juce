@@ -21,7 +21,7 @@
 #include "SyntheticRackProcessor.h"
 #include "SyntheticRackView.h"
 
-#include <pulp/view/host_param_surface.hpp>
+#include <vellum/view/host_surfaces.hpp>
 
 #include <cstdio>
 #include <memory>
@@ -80,7 +80,7 @@ int main() {
     // touches it. Installing a recording surface drives the same seam the embed
     // provides, without needing an ABI round-trip.
     {
-        struct RecordingSurface : pulp::view::HostActionSurface {
+        struct RecordingSurface : vellum::view::HostActionSurface {
             std::vector<std::pair<std::string, std::string>> sent;
         protected:
             bool do_send_host_action(std::string_view a, std::string_view j) override {

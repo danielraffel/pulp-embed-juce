@@ -51,7 +51,7 @@ private:
                                    juce::DocumentWindow::allButtons) {
             // Default to the baked demo design; PULP_EMBED_DEMO_IR_PATH (env)
             // overrides it so you can point the demo at any imported bundle/IR
-            // (e.g. a fresh `pulp import-design` output) without rebuilding.
+            // (e.g. a fresh `vellum import` output) without rebuilding.
             const char* irEnv = std::getenv("PULP_EMBED_DEMO_IR_PATH");
             const juce::File src = (irEnv && *irEnv) ? juce::File(irEnv)
                                                      : juce::File(PULP_EMBED_DEMO_IR);

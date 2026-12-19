@@ -4,7 +4,7 @@ Your plugin stays a `juce::AudioProcessor`. Only `createEditor()` changes, and y
 
 ## Choosing a path
 
-- Imported design: run `pulp import-design` on a design from Figma or a similar tool and mount the output with `PulpEmbedComponent(juce::File source, w, h, processor)`. Give each interactive node an id equal to your JUCE parameter ID. Re-import to restyle, with no C++ edits.
+- Imported design: run `vellum import` on a design from Figma or a similar tool and mount the DesignIR JSON it writes with `PulpEmbedComponent(juce::File source, w, h, processor)`. Give each interactive node an id equal to your JUCE parameter ID. Re-import to restyle, with no C++ edits.
 - Hand-built view: subclass `DesignFrameView`, set each element's `param_key`, and mount it with the `NativeViewFactory` constructor. Use this for custom painting or controls that change at run time. `synthetic-rack` does this.
 - Web content: out of scope here. Use `juce::WebBrowserComponent`.
 
@@ -92,7 +92,7 @@ A Debug build of the render stack uses about three times the CPU of a Release bu
 | Result | Code | Meaning |
 |---|---|---|
 | 1 | `INVALID_ARG` | Null argument, or a `struct_size` or `abi_version` mismatch. Usually your headers are newer than the runtime library. Set `desc.abi_version = min(PULP_VIEW_EMBED_ABI_VERSION, pulp_embed_abi_version())`. |
-| 2 | `PARSE` | The DesignIR JSON did not parse. Re-run `pulp import-design`. |
+| 2 | `PARSE` | The DesignIR JSON did not parse. Re-run `vellum import`. |
 | 3 | `MATERIALIZE` | The view tree failed to build. Your factory returned `nullptr` or the design is empty. |
 | 5 | `HOST_CREATE` | No native view host exists for this platform or build. |
 | 6 | `ATTACH` | The parent was not in a live window yet. Call `addAndMakeVisible` before the window is shown. |

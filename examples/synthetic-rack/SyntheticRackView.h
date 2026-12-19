@@ -1,4 +1,4 @@
-// SyntheticRackView — a HAND-BUILT pulp::view::DesignFrameView subclass that is
+// SyntheticRackView — a HAND-BUILT vellum::view::DesignFrameView subclass that is
 // the canonical fixture: a small paged "effect rack" editor authored in C++
 // (not imported). It exercises, in one view, every runtime surface the
 // JUCE→Pulp port needs:
@@ -26,9 +26,9 @@
 // Everything is drawn from an inline SVG so the fixture needs no external assets.
 #pragma once
 
-#include <pulp/view/design_frame_view.hpp>
-#include <pulp/view/host_param_surface.hpp>
-#include <pulp/view/view.hpp>
+#include <vellum/view/design_frame_view.hpp>
+#include <vellum/view/host_surfaces.hpp>
+#include <vellum/view/view.hpp>
 
 #include <functional>
 #include <memory>
@@ -66,10 +66,10 @@ enum ElementIndex {
     kIdxLoadPreset = 7, // action "load_preset" (routed to the host)
 };
 
-class SyntheticRackView : public pulp::view::DesignFrameView {
+class SyntheticRackView : public vellum::view::DesignFrameView {
 public:
     SyntheticRackView()
-        : pulp::view::DesignFrameView(makeSvg(), makeElements()) {
+        : vellum::view::DesignFrameView(makeSvg(), makeElements()) {
         // Paging + host-action routing. Chevrons page the rack locally (re-key +
         // relabel); every other action id is forwarded to the host seam.
         on_action = [this](const std::string& id) {
@@ -131,8 +131,8 @@ private:
             R"(</svg>)";
     }
 
-    static std::vector<pulp::view::DesignFrameElement> makeElements() {
-        using E = pulp::view::DesignFrameElement;
+    static std::vector<vellum::view::DesignFrameElement> makeElements() {
+        using E = vellum::view::DesignFrameElement;
         auto knob = [](float cx, float cy, std::string key) {
             E e;
             e.kind = E::Kind::knob;
@@ -175,7 +175,7 @@ private:
 };
 
 // Factory for the embed's NativeViewFactory ctor.
-inline std::unique_ptr<pulp::view::View> makeSyntheticRackView() {
+inline std::unique_ptr<vellum::view::View> makeSyntheticRackView() {
     return std::make_unique<SyntheticRackView>();
 }
 

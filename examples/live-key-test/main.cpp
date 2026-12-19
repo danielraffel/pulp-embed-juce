@@ -18,7 +18,7 @@
 
 #include "PulpEmbedComponent.h"
 
-#include <pulp/view/design_frame_view.hpp>
+#include <vellum/view/design_frame_view.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -75,7 +75,7 @@ public:
 
 // A minimal paged rack: one knob whose param_key moves between slots, exactly
 // like the canonical synthetic-rack fixture's chevron paging.
-class PagedView : public pulp::view::DesignFrameView {
+class PagedView : public vellum::view::DesignFrameView {
 public:
     PagedView() : DesignFrameView(makeSvg(), makeElements()) {}
     void pageTo(int slot) {
@@ -87,8 +87,8 @@ private:
         return R"(<svg width="240" height="80" xmlns="http://www.w3.org/2000/svg">)"
                R"(<rect x="0" y="0" width="240" height="80" fill="#222"/></svg>)";
     }
-    static std::vector<pulp::view::DesignFrameElement> makeElements() {
-        using El = pulp::view::DesignFrameElement;
+    static std::vector<vellum::view::DesignFrameElement> makeElements() {
+        using El = vellum::view::DesignFrameElement;
         auto knob = [](float cx, std::string key) {
             El e;
             e.kind = El::Kind::knob;
@@ -104,7 +104,7 @@ private:
 
 PagedView* g_view = nullptr;  // borrowed; owned by the embed's view tree
 
-std::unique_ptr<pulp::view::View> makeView() {
+std::unique_ptr<vellum::view::View> makeView() {
     auto v = std::make_unique<PagedView>();
     g_view = v.get();
     return v;
