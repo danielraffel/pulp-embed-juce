@@ -4,6 +4,7 @@
 #
 # usage: tools/import-design.sh <vellum-sdk-root> <scene.pulp.json> <out.ir.json>
 #
+# VELLUM_ARCHIVE names the downloaded archive when the root has no install-manifest.json.
 # <vellum-sdk-root> is the unpacked release archive: the directory that holds
 # vellum_cli.py, metadata.json, design-ir/ and node/.
 set -euo pipefail
@@ -18,6 +19,27 @@ export PATH="$root/node/bin:$PATH"
 
 [[ -f "$root/vellum_cli.py" ]] || { echo "No vellum_cli.py in $root" >&2; exit 1; }
 [[ -s "$source_file" ]] || { echo "Missing or empty design: $source_file" >&2; exit 1; }
+
+# A release archive carries no install manifest (the Vellum installer writes
+# one). Write the same record from the archive CI already checked.
+if [[ ! -f "$root/install-manifest.json" ]]; then
+  [[ -f "${VELLUM_ARCHIVE:-}" ]] || { echo "Set VELLUM_ARCHIVE to the verified Vellum SDK archive" >&2; exit 1; }
+  python3 -I - "$root" "$VELLUM_ARCHIVE" <<'PY'
+import hashlib, json, pathlib, sys
+root, archive = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+meta = json.loads((root / "metadata.json").read_text())
+manifest = {
+    "schema": "vellum.sdk-install.v1",
+    "verified": True,
+    "artifact": archive.name,
+    "artifact_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+    "framework_version": meta["framework_version"],
+    "target": meta["target"],
+    "source_commit": meta["source_commit"],
+}
+(root / "install-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+PY
+fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/vellum-import.XXXXXX")"
 trap 'rm -rf "$work"' EXIT

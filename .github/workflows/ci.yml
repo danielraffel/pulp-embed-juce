@@ -126,7 +126,7 @@ jobs:
 
       - name: Import sample design with the Vellum importer
         run: |
-          tools/import-design.sh "${RUNNER_TEMP}/vellum-root" \
+          VELLUM_ARCHIVE="${RUNNER_TEMP}/vellum-sdk.tar.gz" tools/import-design.sh "${RUNNER_TEMP}/vellum-root" \
             "${{ steps.paths.outputs.embed }}/fixtures/figma-vst-style/scene.pulp.json" \
             "${RUNNER_TEMP}/imported-design.ir.json"
 
