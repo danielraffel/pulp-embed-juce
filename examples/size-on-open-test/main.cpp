@@ -16,7 +16,7 @@
 
 #include "PulpEmbedComponent.h"
 
-#include <pulp/view/design_frame_view.hpp>
+#include <vellum/view/design_frame_view.hpp>
 
 #include <cstdio>
 #include <memory>
@@ -28,12 +28,12 @@ void check(bool ok, const char* what) {
     if (!ok) ++g_fail;
 }
 
-std::unique_ptr<pulp::view::View> makeEditor() {
-    using pulp::view::DesignFrameElement;
+std::unique_ptr<vellum::view::View> makeEditor() {
+    using vellum::view::DesignFrameElement;
     const std::string svg =
         R"(<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">)"
         R"(<rect x="0" y="0" width="400" height="300" fill="#222"/></svg>)";
-    return std::make_unique<pulp::view::DesignFrameView>(svg,
+    return std::make_unique<vellum::view::DesignFrameView>(svg,
                                                          std::vector<DesignFrameElement>{});
 }
 }  // namespace

@@ -35,6 +35,11 @@ PulpEmbedJuceEditor::PulpEmbedJuceEditor(PulpEmbedJuceProcessor& p)
     juce::File source{PULP_EMBED_DEMO_IR};
     if (auto* b = std::getenv("PULP_EMBED_BUNDLE"); b && *b)
         source = juce::File(juce::String::fromUTF8(b));
+    // PULP_EMBED_DEMO_IR_PATH points at a DesignIR file (for example the output
+    // of `vellum import`). CI uses it to prove the embed loads that file.
+    if (auto* d = std::getenv("PULP_EMBED_DEMO_IR_PATH"); d && *d)
+        source = juce::File(juce::String::fromUTF8(d));
+    sourcePath_ = source.getFullPathName();
     embed_ = std::make_unique<pulp_juce::PulpEmbedComponent>(source, kW, kH, p);
     if (!embed_->isValid())
         juce::Logger::writeToLog("Pulp embed failed: " + embed_->lastError());
@@ -53,23 +58,41 @@ void PulpEmbedJuceEditor::resized() {
 }
 
 void PulpEmbedJuceEditor::timerCallback() {
-    if (embed_ == nullptr) { stopTimer(); return; }
+    if (embed_ == nullptr) {
+        stopTimer();
+        if (auto* app = juce::JUCEApplicationBase::getInstance())
+            app->setApplicationReturnValue(1);
+        juce::JUCEApplicationBase::quit();
+        return;
+    }
     // Wait until the embed has attached and drawn a few live frames.
     if (!embed_->isOpened()) { if (++waits_ < 40) return; }
     if (++frames_ < 6) return;  // ~1.5s of live frames after attach
 
     const auto dir = outDir();
+    const bool valid = embed_->isValid();
+    const bool opened = embed_->isOpened();
+    const bool gpu = embed_->isGpuBacked();
     const bool live = embed_->writeCapturePng(dir.getChildFile("juce-plugin-live-capture.png"));
     const bool det  = embed_->writeRenderPng(dir.getChildFile("juce-plugin-render.png"), kW, kH);
     const int bound = embed_->boundParameterCount();
-    juce::Logger::writeToLog(juce::String("SELFCHECK opened=") + (embed_->isOpened() ? "1" : "0")
-        + " gpu=" + (embed_->isGpuBacked() ? "1" : "0")
+    // A live capture needs a GPU back buffer; without one the deterministic
+    // Skia render is the proof. Everything else is required.
+    const bool pass = valid && opened && det && (!gpu || live);
+    juce::Logger::writeToLog(juce::String("SELFCHECK source=") + sourcePath_
+        + " valid=" + (valid ? "1" : "0")
+        + " opened=" + (opened ? "1" : "0")
+        + " gpu=" + (gpu ? "1" : "0")
         + " liveCapture=" + (live ? "ok" : "FAIL")
         + " deterministic=" + (det ? "ok" : "FAIL")
-        + " boundParams=" + juce::String(bound));
-    fprintf(stderr, "SELFCHECK opened=%d gpu=%d liveCapture=%s deterministic=%s boundParams=%d\n",
-            embed_->isOpened() ? 1 : 0, embed_->isGpuBacked() ? 1 : 0,
-            live ? "ok" : "FAIL", det ? "ok" : "FAIL", bound);
+        + " boundParams=" + juce::String(bound)
+        + " result=" + (pass ? "PASS" : "FAIL"));
+    fprintf(stderr, "SELFCHECK source=%s valid=%d opened=%d gpu=%d liveCapture=%s deterministic=%s boundParams=%d result=%s\n",
+            sourcePath_.toRawUTF8(), valid ? 1 : 0, opened ? 1 : 0, gpu ? 1 : 0,
+            live ? "ok" : "FAIL", det ? "ok" : "FAIL", bound, pass ? "PASS" : "FAIL");
+    if (!pass)
+        if (auto* app = juce::JUCEApplicationBase::getInstance())
+            app->setApplicationReturnValue(1);
     stopTimer();
     juce::JUCEApplicationBase::quit();
 }

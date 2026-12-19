@@ -342,19 +342,33 @@ static void logDebugCpuNoticeOnce() {
 }
 
 // Shared post-create steps for every create path: attach Pulp's child view to
-// the JUCE component (macOS), resolve the host-param bindings, and start the
+// the JUCE component on the current platform, resolve host-param bindings, and start the
 // 30 Hz tick. Call only after view_ is non-null.
 void PulpEmbedComponent::attachAndStart() {
     logDebugCpuNoticeOnce();
+    // Host-parents mode: JUCE owns parenting, retention, and resizing of the
+    // child handle. Each platform uses its native JUCE embedding component.
+    const auto handle = pulp_embed_native_handle(view_);
    #if JUCE_MAC
-    // Host-parents mode: JUCE owns parenting/retain/resize of Pulp's child view.
-    addAndMakeVisible(nsView_);
-    nsView_.setView(pulp_embed_native_handle(view_));
-    // Size the wrapper to the component immediately. resized() does NOT fire if
-    // the component is already at its final size when content is installed, so
-    // without this the NSViewComponent (and thus Pulp's child NSView) stays 0x0
-    // and never appears on screen.
-    nsView_.setBounds(getLocalBounds());
+    auto native = std::make_unique<juce::NSViewComponent>();
+    native->setView(handle);
+   #elif JUCE_WINDOWS
+    auto native = std::make_unique<juce::HWNDComponent>();
+    native->setHWND(handle);
+   #elif JUCE_LINUX || JUCE_BSD
+    // XEmbed uses an X11 Window ID. pulp-view-embed exposes that integer
+    // through the ABI's opaque handle so no X11 type enters this adapter.
+    auto native = std::make_unique<juce::XEmbedComponent>(
+        static_cast<unsigned long>(reinterpret_cast<uintptr_t>(handle)), false, false);
+   #else
+    (void) handle;
+   #endif
+   #if JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD
+    nativeView_ = std::move(native);
+    addAndMakeVisible(*nativeView_);
+    // Size the wrapper immediately. resized() does not necessarily fire when
+    // a child is installed into a component that already has its final size.
+    nativeView_->setBounds(getLocalBounds());
    #endif
 
     resolveParameterBindings();
@@ -371,6 +385,7 @@ void PulpEmbedComponent::createView(const juce::File& source,
     // letting the editor set a (possibly zoomed) size double-rendered on reopen.
     logicalWidth_ = logicalWidth;
     logicalHeight_ = logicalHeight;
+    creationError_.clear();
 
     PulpEmbedDesc desc = buildDesc(logicalWidth, logicalHeight);
 
@@ -385,6 +400,11 @@ void PulpEmbedComponent::createView(const juce::File& source,
                  : pulp_embed_create_from_design_json(&desc, path.toRawUTF8(), &view_);
     if (r != PULP_EMBED_OK || view_ == nullptr) {
         view_ = nullptr;
+        char err[512] = {0};
+        pulp_embed_last_create_error(err, sizeof err);
+        creationError_ = juce::String::fromUTF8(err);
+        if (creationError_.isEmpty())
+            creationError_ = "pulp_view_embed could not create the view";
         return;
     }
 
@@ -405,6 +425,7 @@ void PulpEmbedComponent::createViewFromFactory(pulp::embed::NativeViewFactory fa
     // component size. The owning editor drives size on open.
     logicalWidth_ = logicalWidth;
     logicalHeight_ = logicalHeight;
+    creationError_.clear();
 
     PulpEmbedDesc desc = buildDesc(logicalWidth, logicalHeight);
 
@@ -414,6 +435,11 @@ void PulpEmbedComponent::createViewFromFactory(pulp::embed::NativeViewFactory fa
     PulpEmbedResult r = pulp::embed::pulp_embed_create_from_view(&desc, std::move(factory), &view_);
     if (r != PULP_EMBED_OK || view_ == nullptr) {
         view_ = nullptr;
+        char err[512] = {0};
+        pulp_embed_last_create_error(err, sizeof err);
+        creationError_ = juce::String::fromUTF8(err);
+        if (creationError_.isEmpty())
+            creationError_ = "pulp_view_embed could not create the view";
         return;
     }
 
@@ -574,7 +600,7 @@ void PulpEmbedComponent::configureResizableEditor(juce::AudioProcessorEditor& ed
     if (pulp_embed_size_hints(view_, &hints) != PULP_EMBED_OK) return;
     if (!hints.resizable) return;  // design opts out — leave the editor fixed
 
-    // Host-window resize only: the heavyweight embed NSView covers JUCE's
+    // Host-window resize only: the heavyweight native child covers JUCE's
     // lightweight corner grip, so useBottomRightCornerResizer is false. The
     // embed letterboxes content to the design viewport itself — we only
     // constrain the host window here (no transform re-derivation).
@@ -662,6 +688,7 @@ static PulpEmbedComponent::DesignParamDesc toJuce(const pulp::embed::ParamDesc& 
 
 std::vector<PulpEmbedComponent::DesignParamDesc> PulpEmbedComponent::designParams() const {
     std::vector<DesignParamDesc> out;
+    if (view_ == nullptr) return out;
     for (const auto& p : pulp::embed::param_descs(view_)) out.push_back(toJuce(p));
     return out;
 }
@@ -817,11 +844,16 @@ void PulpEmbedComponent::enableBundleHotReload(bool enable) {
 
 PulpEmbedComponent::~PulpEmbedComponent() {
     stopTimer();
+    // Release JUCE's retained native child before destroying Pulp's view.
    #if JUCE_MAC
-    // Null JUCE's retained reference to Pulp's child BEFORE destroying Pulp,
-    // so JUCE removes/releases its wrapper while Pulp's host still owns the
-    // NSView (avoids a dangling/double-free). Then Pulp tears down in order.
-    nsView_.setView(nullptr);
+    if (auto* native = dynamic_cast<juce::NSViewComponent*>(nativeView_.get()))
+        native->setView(nullptr);
+   #elif JUCE_WINDOWS
+    if (auto* native = dynamic_cast<juce::HWNDComponent*>(nativeView_.get()))
+        native->setHWND(nullptr);
+   #elif JUCE_LINUX || JUCE_BSD
+    if (auto* native = dynamic_cast<juce::XEmbedComponent*>(nativeView_.get()))
+        native->removeClient();
    #endif
     if (view_ != nullptr) {
         // Destroy the view (and thus any in-flight host callbacks) before
@@ -830,10 +862,12 @@ PulpEmbedComponent::~PulpEmbedComponent() {
         pulp_embed_destroy(view_);
         view_ = nullptr;
     }
+    nativeView_.reset();
 }
 
 juce::String PulpEmbedComponent::lastError() const {
     if (view_ == nullptr) {
+        if (creationError_.isNotEmpty()) return creationError_;
         char buf[512];
         pulp_embed_last_create_error(buf, sizeof(buf));
         return juce::String::fromUTF8(buf);
@@ -883,9 +917,8 @@ void PulpEmbedComponent::resized() {
     // Ignore zero-size layout passes; the first NON-ZERO resized() is the
     // first pulp_embed_resize (the ctor no longer forces the design size).
     if (getWidth() <= 0 || getHeight() <= 0) return;
-   #if JUCE_MAC
-    nsView_.setBounds(getLocalBounds());
-   #endif
+    if (nativeView_ != nullptr)
+        nativeView_->setBounds(getLocalBounds());
     const float scale =
         (float) juce::Desktop::getInstance().getDisplays()
             .getPrimaryDisplay() ->scale;
@@ -925,7 +958,7 @@ void PulpEmbedComponent::timerCallback() {
 //
 // Coordinates: JUCE delivers MouseEvent positions in this component's local
 // coords (top-left origin, logical pixels). That matches Pulp's root-view
-// coord space when the wrapping NSViewComponent fills this component
+// coordinate space when the wrapping native component fills this component
 // (which it does in createView), so we forward the raw x/y.
 //
 // JUCE's `mouseMove` fires whenever the cursor is over the component (no

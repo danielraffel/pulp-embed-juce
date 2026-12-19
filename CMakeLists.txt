@@ -76,7 +76,7 @@ target_include_directories(pulp_embed_juce
 target_link_libraries(pulp_embed_juce
     PUBLIC pulp_view_embed
            juce::juce_gui_basics
-           juce::juce_gui_extra        # juce::NSViewComponent
+           juce::juce_gui_extra        # platform native-child wrappers
            juce::juce_audio_processors # juce::AudioProcessor (the param-bridge ctor)
     PRIVATE juce::juce_recommended_config_flags)
 target_compile_definitions(pulp_embed_juce PUBLIC
@@ -116,13 +116,6 @@ if(PULP_EMBED_JUCE_BUILD_PLUGIN)
         # Standalone is the plugin wrapped as an app: it builds the SAME
         # AudioProcessorEditor the VST3/AU host opens, so a headless self-check
         # of the Standalone proves the embed renders in the real plugin editor.
-        # AU builds locally against a source Pulp checkout, but fails against
-        # an INSTALLED Pulp SDK: the SDK exports its vendored
-        # external/AudioUnitSDK/include publicly, and JUCE's audio-plugin-client
-        # (which vendors its own AudioUnitSDK) then resolves the wrong,
-        # differently-versioned headers (Add/Remove vs add/remove). The fix
-        # belongs in the Pulp SDK packaging (don't export third-party SDK
-        # headers). CI builds VST3 + Standalone until that lands; see ci.yml.
         FORMATS VST3 AU Standalone
         VST3_CATEGORIES Fx
         AU_MAIN_TYPE kAudioUnitType_Effect
@@ -153,9 +146,7 @@ if(PULP_EMBED_JUCE_BUILD_PLUGIN)
 endif()
 
 # ── canonical end-to-end example: the synthetic effect rack (P4.1) ─────────
-# A real JUCE plugin (VST3 + Standalone; AU deliberately OFF here — the console
-# tests already cover the adapter halves and AU adds the installed-SDK header
-# clash documented on PulpEmbedJucePlugin above) whose editor IS a hand-built
+# A real JUCE plugin (VST3 + Standalone) whose editor IS a hand-built
 # native Pulp view (SyntheticRackView) demonstrating, together: static param_key
 # binding, a runtime-accessor-bound paged rack, one host action, and
 # configureResizableEditor. Built by default so `cmake --build build` produces it.
@@ -213,6 +204,7 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
         pulp_link_fontconfig_after_skia(pulp-embed-juce-string-test)
     endif()
     add_test(NAME string-test COMMAND pulp-embed-juce-string-test)
+    set_tests_properties(string-test PROPERTIES LABELS gui)
 
     # Native-view e2e: mount a hand-built DesignFrameView via the factory ctor and
     # prove its param_key'd controls bind to a juce::AudioProcessor's parameters.
@@ -233,6 +225,7 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
         pulp_link_fontconfig_after_skia(pulp-embed-juce-native-view-test)
     endif()
     add_test(NAME native-view-test COMMAND pulp-embed-juce-native-view-test)
+    set_tests_properties(native-view-test PROPERTIES LABELS gui)
 
     # Helper: a headless console test target that links the adapter + the JUCE
     # modules its native-view path needs. Keeps the regression tests
@@ -258,18 +251,27 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
     pulp_embed_juce_add_console_test(pulp-embed-juce-unbound-default-test
         examples/unbound-default-test/main.cpp)
     add_test(NAME unbound-default-test COMMAND pulp-embed-juce-unbound-default-test)
+    set_tests_properties(unbound-default-test PROPERTIES LABELS gui)
 
     # The ctor does not force the design size; the owning editor drives
     # size on open (kills the reopen-while-zoomed double-render).
     pulp_embed_juce_add_console_test(pulp-embed-juce-size-on-open-test
         examples/size-on-open-test/main.cpp)
     add_test(NAME size-on-open-test COMMAND pulp-embed-juce-size-on-open-test)
+    set_tests_properties(size-on-open-test PROPERTIES LABELS gui)
+
+    # Failed creation must leave a safe, inspectable component. This test uses
+    # an invalid source and never creates a JUCE MessageManager or native view.
+    pulp_embed_juce_add_console_test(pulp-embed-juce-creation-failure-test
+        examples/creation-failure-test/main.cpp)
+    add_test(NAME creation-failure-test COMMAND pulp-embed-juce-creation-failure-test)
 
     # Runtime host-param accessor (live cache invalidation) and the
     # host-action channel, via the adapter seams the v8 callbacks trampoline into.
     pulp_embed_juce_add_console_test(pulp-embed-juce-host-surface-test
         examples/host-surface-test/main.cpp)
     add_test(NAME host-surface-test COMMAND pulp-embed-juce-host-surface-test)
+    set_tests_properties(host-surface-test PROPERTIES LABELS gui)
 
     # The host->UI pump against a LIVE key set: a view-driven re-key (paged rack)
     # must re-resolve the bindings so the re-keyed element tracks its NEW
@@ -279,6 +281,7 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
     pulp_embed_juce_add_console_test(pulp-embed-juce-live-key-test
         examples/live-key-test/main.cpp)
     add_test(NAME live-key-test COMMAND pulp-embed-juce-live-key-test)
+    set_tests_properties(live-key-test PROPERTIES LABELS gui)
 
     # Driving a control by (key, value) through the REAL pointer path: the host
     # parameter must arrive, bracketed by one ordered begin/end gesture; a control
@@ -288,6 +291,7 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
     pulp_embed_juce_add_console_test(pulp-embed-juce-param-drive-test
         examples/param-drive-test/main.cpp)
     add_test(NAME param-drive-test COMMAND pulp-embed-juce-param-drive-test)
+    set_tests_properties(param-drive-test PROPERTIES LABELS gui)
 
     # P4.1 — the canonical fixture's headless self-check: the SyntheticRackView
     # paging/re-key + host-action logic in isolation, then the embed adapter
@@ -298,6 +302,7 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
     target_include_directories(pulp-embed-juce-synthetic-rack-test PRIVATE
         examples/synthetic-rack)
     add_test(NAME synthetic-rack-test COMMAND pulp-embed-juce-synthetic-rack-test)
+    set_tests_properties(synthetic-rack-test PROPERTIES LABELS gui)
 
     # QA harness — the reference-compare core (PulpEmbedImageCompare.h) is pure
     # RGBA tolerance math with no JUCE/SDK dependency, so it builds and runs as a
@@ -310,4 +315,5 @@ if(PULP_EMBED_JUCE_BUILD_TESTS)
     pulp_embed_juce_add_console_test(pulp-embed-juce-qa-harness-test
         test/qa_harness_test.cpp)
     add_test(NAME qa-harness-test COMMAND pulp-embed-juce-qa-harness-test)
+    set_tests_properties(qa-harness-test PROPERTIES LABELS gui)
 endif()

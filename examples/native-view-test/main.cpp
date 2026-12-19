@@ -1,5 +1,5 @@
 // Headless e2e for the native-view embed path: mount a HAND-BUILT
-// pulp::view::DesignFrameView (not an importer-generated design) via the
+// vellum::view::DesignFrameView (not an importer-generated design) via the
 // NativeViewFactory ctor, and prove its param_key'd elements resolve to the
 // host's juce::AudioProcessor parameters by key == paramID. This is the path a
 // JUCE plugin uses to drive its DSP from a compiled Pulp UI.
@@ -12,7 +12,7 @@
 
 #include "PulpEmbedComponent.h"
 
-#include <pulp/view/design_frame_view.hpp>
+#include <vellum/view/design_frame_view.hpp>
 
 #include <cstdio>
 #include <memory>
@@ -53,8 +53,8 @@ public:
 
 // A hand-built native editor: one panel, one knob bound to "gain", one bound to
 // "cutoff", and one unbound knob (no param_key) that must stay visual-only.
-std::unique_ptr<pulp::view::View> makeNativeEditor() {
-    using pulp::view::DesignFrameElement;
+std::unique_ptr<vellum::view::View> makeNativeEditor() {
+    using vellum::view::DesignFrameElement;
     auto knob = [](float cx, std::string key) {
         DesignFrameElement e;
         e.kind = DesignFrameElement::Kind::knob;
@@ -68,7 +68,7 @@ std::unique_ptr<pulp::view::View> makeNativeEditor() {
         R"(<rect x="0" y="0" width="240" height="80" fill="#222"/></svg>)";
     std::vector<DesignFrameElement> els{knob(40, "gain"), knob(120, "cutoff"),
                                         knob(200, "")};  // last: visual-only
-    return std::make_unique<pulp::view::DesignFrameView>(svg, std::move(els));
+    return std::make_unique<vellum::view::DesignFrameView>(svg, std::move(els));
 }
 }  // namespace
 

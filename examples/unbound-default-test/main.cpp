@@ -17,7 +17,7 @@
 
 #include "PulpEmbedComponent.h"
 
-#include <pulp/view/design_frame_view.hpp>
+#include <vellum/view/design_frame_view.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -57,8 +57,8 @@ public:
 
 // One knob bound to "gain", one with an orphan key that matches no parameter.
 // Both carry a non-default imported value of 0.75.
-std::unique_ptr<pulp::view::View> makeEditor() {
-    using pulp::view::DesignFrameElement;
+std::unique_ptr<vellum::view::View> makeEditor() {
+    using vellum::view::DesignFrameElement;
     auto knob = [](float cx, std::string key) {
         DesignFrameElement e;
         e.kind = DesignFrameElement::Kind::knob;
@@ -72,7 +72,7 @@ std::unique_ptr<pulp::view::View> makeEditor() {
         R"(<svg width="240" height="80" xmlns="http://www.w3.org/2000/svg">)"
         R"(<rect x="0" y="0" width="240" height="80" fill="#222"/></svg>)";
     std::vector<DesignFrameElement> els{knob(60, "gain"), knob(180, "orphan")};
-    return std::make_unique<pulp::view::DesignFrameView>(svg, std::move(els));
+    return std::make_unique<vellum::view::DesignFrameView>(svg, std::move(els));
 }
 
 }  // namespace

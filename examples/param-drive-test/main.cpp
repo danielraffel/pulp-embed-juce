@@ -26,7 +26,7 @@
 
 #include "PulpEmbedComponent.h"
 
-#include <pulp/view/design_frame_view.hpp>
+#include <vellum/view/design_frame_view.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -110,7 +110,7 @@ struct GestureLog : juce::AudioProcessorListener {
 };
 
 // Two knobs and a choice knob, laid out so the panel fit is the identity.
-class DriveView : public pulp::view::DesignFrameView {
+class DriveView : public vellum::view::DesignFrameView {
 public:
     DriveView() : DesignFrameView(makeSvg(), makeElements()) {}
     using DesignFrameView::set_element_enabled;
@@ -120,8 +120,8 @@ private:
         return R"(<svg width="240" height="80" xmlns="http://www.w3.org/2000/svg">)"
                R"(<rect x="0" y="0" width="240" height="80" fill="#222"/></svg>)";
     }
-    static std::vector<pulp::view::DesignFrameElement> makeElements() {
-        using El = pulp::view::DesignFrameElement;
+    static std::vector<vellum::view::DesignFrameElement> makeElements() {
+        using El = vellum::view::DesignFrameElement;
         auto knob = [](float cx, std::string key) {
             El e;
             e.kind = El::Kind::knob;
@@ -145,7 +145,7 @@ private:
 
 DriveView* g_view = nullptr;  // borrowed; owned by the embed's view tree
 
-std::unique_ptr<pulp::view::View> makeView() {
+std::unique_ptr<vellum::view::View> makeView() {
     auto v = std::make_unique<DriveView>();
     g_view = v.get();
     return v;

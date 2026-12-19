@@ -16,7 +16,7 @@
 
 #include "PulpEmbedComponent.h"
 
-#include <pulp/view/design_frame_view.hpp>
+#include <vellum/view/design_frame_view.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -61,8 +61,8 @@ public:
     void setStateInformation(const void*, int) override {}
 };
 
-std::unique_ptr<pulp::view::View> makeEditor() {
-    using pulp::view::DesignFrameElement;
+std::unique_ptr<vellum::view::View> makeEditor() {
+    using vellum::view::DesignFrameElement;
     const std::string svg =
         R"(<svg width="240" height="80" xmlns="http://www.w3.org/2000/svg">)"
         R"(<rect x="0" y="0" width="240" height="80" fill="#222"/></svg>)";
@@ -71,7 +71,7 @@ std::unique_ptr<pulp::view::View> makeEditor() {
     k.cx = 40.0f; k.cy = 40.0f; k.hit_radius = 18.0f;
     k.needle_d = "M0 0L0 -8";
     k.param_key = "gain";
-    return std::make_unique<pulp::view::DesignFrameView>(
+    return std::make_unique<vellum::view::DesignFrameView>(
         svg, std::vector<DesignFrameElement>{k});
 }
 }  // namespace
