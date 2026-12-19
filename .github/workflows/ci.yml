@@ -7,9 +7,8 @@ name: CI
 # visible without blocking the macOS lane.
 #
 # This repo needs THREE inputs:
-#   1. An installed Pulp SDK (find_package(Pulp) transitively, via pulp-view-embed)
-#      — acquired from an actions/cache keyed on PULP_SDK_VERSION, else from
-#      PULP_SDK_TARBALL_URL (sha256-verified), else fail with a clear message.
+#   1. The published Pulp and Vellum SDKs, pinned below and checked against the
+#      release SHA256SUMS manifests.
 #   2. The pulp-view-embed checkout (-DPULP_VIEW_EMBED_DIR) — cloned from
 #      vars.PULP_VIEW_EMBED_REPO @ vars.PULP_VIEW_EMBED_REF (defaults to the
 #      canonical repo @ main).
@@ -35,11 +34,18 @@ jobs:
   macos:
     runs-on: macos-15
     env:
-      PULP_SDK_VERSION: ${{ vars.PULP_SDK_VERSION }}
-      PULP_SDK_TARBALL_URL: ${{ vars.PULP_SDK_TARBALL_URL }}
-      PULP_SDK_TARBALL_SHA256: ${{ vars.PULP_SDK_TARBALL_SHA256 }}
+      PULP_SDK_VERSION: 1.300.4
+      PULP_SDK_TARBALL_URL: https://github.com/Generous-Corp/pulp/releases/download/v1.300.4/pulp-sdk-darwin-arm64.tar.gz
+      PULP_SDK_SHA256SUMS_URL: https://github.com/Generous-Corp/pulp/releases/download/v1.300.4/SHA256SUMS
+      PULP_SDK_TARBALL_SHA256: 4f92b3f87dbb419e269274f7014ada2b63ffa84ab43ff8a57e1570432f6c90bc
+      VELLUM_SDK_VERSION: 0.2.6
+      VELLUM_SDK_TARBALL_URL: https://github.com/Generous-Corp/vellum/releases/download/v0.2.6/vellum-sdk-0.2.6-darwin-arm64.tar.gz
+      VELLUM_SDK_SHA256SUMS_URL: https://github.com/Generous-Corp/vellum/releases/download/v0.2.6/SHA256SUMS
+      VELLUM_SDK_TARBALL_SHA256: a31cd335d70a03c1235a648e79d64263a7e5cf0708ef2389df64bd03cac66aee
       PULP_VIEW_EMBED_REPO: ${{ vars.PULP_VIEW_EMBED_REPO || 'https://github.com/danielraffel/pulp-view-embed.git' }}
-      PULP_VIEW_EMBED_REF: ${{ vars.PULP_VIEW_EMBED_REF || 'main' }}
+      # pulp-view-embed is not merged yet. The lead must replace this single
+      # variable with the merged commit before enabling publication.
+      PULP_VIEW_EMBED_REF: ${{ vars.PULP_VIEW_EMBED_REF || '895394d13409ab9db8bdc2fd86dfabecd3f2f3dd' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +53,7 @@ jobs:
         id: paths
         run: |
           echo "prefix=${RUNNER_TEMP}/pulp-sdk" >> "$GITHUB_OUTPUT"
+          echo "vellum=${RUNNER_TEMP}/vellum-sdk" >> "$GITHUB_OUTPUT"
           echo "embed=${RUNNER_TEMP}/pulp-view-embed" >> "$GITHUB_OUTPUT"
 
       - name: Restore Pulp SDK cache
@@ -54,32 +61,52 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ steps.paths.outputs.prefix }}
-          key: pulp-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.PULP_SDK_VERSION || 'unset' }}
+          key: pulp-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.PULP_SDK_VERSION }}
 
       - name: Acquire Pulp SDK
-        if: steps.sdk-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           PREFIX="${{ steps.paths.outputs.prefix }}"
-          if [ -z "${PULP_SDK_TARBALL_URL:-}" ]; then
-            echo "::error::No cached Pulp SDK and no PULP_SDK_TARBALL_URL set."
-            echo "::error::Publish a relocatable SDK tarball with pulp-view-embed's tools/package-sdk.sh,"
-            echo "::error::then set repo variables PULP_SDK_VERSION, PULP_SDK_TARBALL_URL, PULP_SDK_TARBALL_SHA256."
-            exit 1
-          fi
-          echo "Downloading SDK from ${PULP_SDK_TARBALL_URL}"
-          curl -fSL "${PULP_SDK_TARBALL_URL}" -o "${RUNNER_TEMP}/pulp-sdk.tar.gz"
-          if [ -n "${PULP_SDK_TARBALL_SHA256:-}" ]; then
-            echo "${PULP_SDK_TARBALL_SHA256}  ${RUNNER_TEMP}/pulp-sdk.tar.gz" | shasum -a 256 -c -
-          else
-            echo "::warning::PULP_SDK_TARBALL_SHA256 not set — skipping checksum verification."
-          fi
-          mkdir -p "${PREFIX}"
+          verify_asset() {
+            local url="$1" manifest_url="$2" asset="$3" expected="$4" output="$5"
+            curl -fSL "$manifest_url" -o "${output}.SHA256SUMS"
+            local manifest_hash
+            manifest_hash="$(awk -v asset="$asset" '$2 == asset { print $1 }' "${output}.SHA256SUMS")"
+            test "$manifest_hash" = "$expected" || {
+              echo "::error::SHA256SUMS entry for $asset is not the pinned digest"; exit 1;
+            }
+            curl -fSL "$url" -o "$output"
+            echo "$expected  $output" | shasum -a 256 -c -
+          }
+          echo "Downloading pinned Pulp SDK ${PULP_SDK_VERSION}"
+          mkdir -p "$PREFIX"
+          verify_asset "$PULP_SDK_TARBALL_URL" "$PULP_SDK_SHA256SUMS_URL" \
+            pulp-sdk-darwin-arm64.tar.gz "$PULP_SDK_TARBALL_SHA256" "${RUNNER_TEMP}/pulp-sdk.tar.gz"
           tar xzf "${RUNNER_TEMP}/pulp-sdk.tar.gz" -C "${RUNNER_TEMP}"
           inner="$(find "${RUNNER_TEMP}" -maxdepth 1 -type d -name 'pulp-sdk*' | head -1)"
           if [ -n "${inner}" ] && [ "${inner}" != "${PREFIX}" ]; then cp -a "${inner}/." "${PREFIX}/"; fi
           test -f "${PREFIX}/lib/cmake/Pulp/PulpConfig.cmake" \
             || { echo "::error::Unpacked SDK has no lib/cmake/Pulp/PulpConfig.cmake"; exit 1; }
+
+      - name: Acquire pinned Vellum SDK
+        run: |
+          set -euo pipefail
+          PREFIX="${{ steps.paths.outputs.vellum }}"
+          mkdir -p "$PREFIX"
+          verify_asset() {
+            local url="$1" manifest_url="$2" asset="$3" expected="$4" output="$5"
+            curl -fSL "$manifest_url" -o "${output}.SHA256SUMS"
+            local manifest_hash
+            manifest_hash="$(awk -v asset="$asset" '$2 == asset { print $1 }' "${output}.SHA256SUMS")"
+            test "$manifest_hash" = "$expected" || { echo "::error::SHA256SUMS entry mismatch for $asset"; exit 1; }
+            curl -fSL "$url" -o "$output"
+            echo "$expected  $output" | shasum -a 256 -c -
+          }
+          verify_asset "$VELLUM_SDK_TARBALL_URL" "$VELLUM_SDK_SHA256SUMS_URL" \
+            vellum-sdk-0.2.6-darwin-arm64.tar.gz "$VELLUM_SDK_TARBALL_SHA256" "${RUNNER_TEMP}/vellum-sdk.tar.gz"
+          tar xzf "${RUNNER_TEMP}/vellum-sdk.tar.gz" -C "${RUNNER_TEMP}"
+          test -d "${RUNNER_TEMP}/sdk" || { echo "::error::Vellum archive has no sdk directory"; exit 1; }
+          cp -a "${RUNNER_TEMP}/sdk/." "$PREFIX/"
 
       - name: Verify SDK present
         run: |
@@ -113,7 +140,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="${{ steps.paths.outputs.prefix }}" \
+            -DCMAKE_PREFIX_PATH="${{ steps.paths.outputs.prefix }};${{ steps.paths.outputs.vellum }}" \
             -DPULP_VIEW_EMBED_DIR="${{ steps.paths.outputs.embed }}" \
             -DPULP_EMBED_JUCE_BUILD_EXAMPLE=ON
 
@@ -124,9 +151,13 @@ jobs:
                      PulpEmbedJucePlugin_AU \
                      PulpEmbedJucePlugin_Standalone \
                      pulp-embed-juce-string-test \
+                     pulp-embed-juce-creation-failure-test \
                      pulp-embed-juce-qa-compare-test \
                      pulp-embed-juce-qa-harness-test \
             -j"$(sysctl -n hw.ncpu)"
+
+      - name: Run full ctest suite on the macOS runner
+        run: ctest --test-dir build --output-on-failure
 
       - name: Run headless adapter ABI self-check
         run: |

@@ -10,25 +10,24 @@ https://github.com/Generous-Corp/pulp.
 
 | Platform | Formats | CI status |
 | --- | --- | --- |
-| macOS arm64 | VST3, AU, Standalone | Built and headless-render checked when the published SDK variables are configured |
-| Windows x64 | VST3, Standalone | Not supported yet. CI reports `Vellum SDK for Windows not published yet` |
-| Linux x64 | VST3, Standalone | Not supported yet. CI reports `Vellum SDK for Linux not published yet` |
+| macOS arm64 | VST3, AU, Standalone | CI builds the formats and runs the GUI-labeled render checks on a macOS runner |
+| Windows x64 | VST3, Standalone | CI reports that the Vellum SDK is not published |
+| Linux x64 | VST3, Standalone | CI reports that the Vellum SDK is not published |
 
-Windows and Linux also need a Vellum native backend and a published SDK asset.
+Windows and Linux need a Vellum native backend and a published SDK asset.
 The JUCE adapter selects `NSView*`, `HWND`, or an X11 Window through JUCE's
 native embedding component. AU is macOS-only.
 
 ## Required SDKs
 
 - Vellum SDK 0.2.6 for macOS arm64.
-- The matching published Pulp SDK. The current validation snapshot is
-  `pulp-repair-vellum-sdk-20261219`.
+- Pulp SDK 1.300.4 for macOS arm64.
 - A `pulp-view-embed` checkout that provides the unchanged
   `pulp_view_embed.h` ABI. Set `PULP_VIEW_EMBED_DIR` to that checkout. The
   default probe also accepts a sibling `../pulp-view-embed` checkout.
 
-The Vellum-backed port may land in a different checkout. Pin that checkout in
-`PULP_VIEW_EMBED_DIR` for every build and record the commit in release notes.
+The CI workflow pins `PULP_VIEW_EMBED_REF` to the current pulp-view-embed commit.
+Replace that one variable with the merged commit when the port lands.
 
 ## Quickstart
 
@@ -77,6 +76,7 @@ existing designs before comparing captures.
 ## Tests
 
 The repository contains ABI, parameter-bridge, native-view, and image-compare
-self-checks. The GitHub Actions macOS job builds VST3, AU, and Standalone and
-runs the headless editor check. Windows and Linux jobs currently fail with an
-explicit missing-SDK message until Vellum publishes those assets.
+self-checks. Local sandbox runs use `ctest -LE gui`. Tests that create a native
+view, JUCE GUI state, or a render are labeled `gui` and run in the macOS CI job.
+The creation-failure test uses an invalid source and does not create a window.
+Windows and Linux jobs report the missing SDK asset.

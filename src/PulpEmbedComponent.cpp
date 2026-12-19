@@ -385,6 +385,7 @@ void PulpEmbedComponent::createView(const juce::File& source,
     // letting the editor set a (possibly zoomed) size double-rendered on reopen.
     logicalWidth_ = logicalWidth;
     logicalHeight_ = logicalHeight;
+    creationError_.clear();
 
     PulpEmbedDesc desc = buildDesc(logicalWidth, logicalHeight);
 
@@ -399,6 +400,11 @@ void PulpEmbedComponent::createView(const juce::File& source,
                  : pulp_embed_create_from_design_json(&desc, path.toRawUTF8(), &view_);
     if (r != PULP_EMBED_OK || view_ == nullptr) {
         view_ = nullptr;
+        char err[512] = {0};
+        pulp_embed_last_create_error(err, sizeof err);
+        creationError_ = juce::String::fromUTF8(err);
+        if (creationError_.isEmpty())
+            creationError_ = "pulp_view_embed could not create the view";
         return;
     }
 
@@ -419,6 +425,7 @@ void PulpEmbedComponent::createViewFromFactory(pulp::embed::NativeViewFactory fa
     // component size. The owning editor drives size on open.
     logicalWidth_ = logicalWidth;
     logicalHeight_ = logicalHeight;
+    creationError_.clear();
 
     PulpEmbedDesc desc = buildDesc(logicalWidth, logicalHeight);
 
@@ -428,6 +435,11 @@ void PulpEmbedComponent::createViewFromFactory(pulp::embed::NativeViewFactory fa
     PulpEmbedResult r = pulp::embed::pulp_embed_create_from_view(&desc, std::move(factory), &view_);
     if (r != PULP_EMBED_OK || view_ == nullptr) {
         view_ = nullptr;
+        char err[512] = {0};
+        pulp_embed_last_create_error(err, sizeof err);
+        creationError_ = juce::String::fromUTF8(err);
+        if (creationError_.isEmpty())
+            creationError_ = "pulp_view_embed could not create the view";
         return;
     }
 
@@ -676,6 +688,7 @@ static PulpEmbedComponent::DesignParamDesc toJuce(const pulp::embed::ParamDesc& 
 
 std::vector<PulpEmbedComponent::DesignParamDesc> PulpEmbedComponent::designParams() const {
     std::vector<DesignParamDesc> out;
+    if (view_ == nullptr) return out;
     for (const auto& p : pulp::embed::param_descs(view_)) out.push_back(toJuce(p));
     return out;
 }
@@ -854,6 +867,7 @@ PulpEmbedComponent::~PulpEmbedComponent() {
 
 juce::String PulpEmbedComponent::lastError() const {
     if (view_ == nullptr) {
+        if (creationError_.isNotEmpty()) return creationError_;
         char buf[512];
         pulp_embed_last_create_error(buf, sizeof(buf));
         return juce::String::fromUTF8(buf);

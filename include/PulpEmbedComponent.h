@@ -374,6 +374,10 @@ private:
     // current platform. A base pointer keeps the public header platform-neutral.
     std::unique_ptr<juce::Component> nativeView_;
     PulpEmbedView* view_ = nullptr;
+    // Stored at the failed creation boundary so callers get a stable,
+    // component-specific error even after another embed attempt updates the
+    // process-global C ABI diagnostic.
+    juce::String creationError_;
     bool opened_ = false;
 
     // The design's logical size (from the ctor). Retained so configureResizableEditor
