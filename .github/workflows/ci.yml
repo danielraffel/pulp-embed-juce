@@ -150,6 +150,13 @@ jobs:
                      PulpEmbedJucePlugin_AU \
                      PulpEmbedJucePlugin_Standalone \
                      pulp-embed-juce-string-test \
+                     pulp-embed-juce-native-view-test \
+                     pulp-embed-juce-unbound-default-test \
+                     pulp-embed-juce-size-on-open-test \
+                     pulp-embed-juce-host-surface-test \
+                     pulp-embed-juce-live-key-test \
+                     pulp-embed-juce-param-drive-test \
+                     pulp-embed-juce-synthetic-rack-test \
                      pulp-embed-juce-creation-failure-test \
                      pulp-embed-juce-qa-compare-test \
                      pulp-embed-juce-qa-harness-test \
